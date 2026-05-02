@@ -2,8 +2,15 @@
 """CLI 入口 — argparse 命令分发"""
 
 import argparse
+import io
 import sys
 from pathlib import Path
+
+# Wrap stdout to avoid UnicodeEncodeError on Windows GBK consoles
+if sys.stdout.encoding.lower() in ("gbk", "cp936", "cp950", "cp932"):
+    sys.stdout = io.TextIOWrapper(
+        sys.stdout.buffer, encoding="utf-8", errors="replace"
+    )
 
 from thesis_formatter.engine import Engine
 from thesis_formatter.extractor import Extractor

@@ -1,0 +1,434 @@
+version: '1.0'
+page:
+  size: A4
+  margins:
+    top: 2.54cm
+    bottom: 2.54cm
+    left: 3.18cm
+    right: 3.18cm
+  gutter: 0.5cm
+defaults:
+  size: 10.5pt
+  east_asian: 宋体
+  western: Times New Roman
+sections:
+- id: section_0
+  footer:
+    page_number:
+      format: decimal
+- id: section_1
+  header:
+    text: 致  谢
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: upperRoman
+- id: section_2
+  header:
+    text: ABSTRACT
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: upperRoman
+- id: section_3
+  header:
+    text: 目  录
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: upperRoman
+- id: section_4
+  header:
+    text: 第1章  绪论
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: decimal
+- id: section_5
+  header:
+    text: 第2章  论文正文
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: decimal
+- id: section_6
+  header:
+    text: 第3章  图表、公式格式
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: decimal
+- id: section_7
+  header:
+    text: 参 考 文 献
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: decimal
+- id: section_8
+  header:
+    text: 附录
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: decimal
+- id: section_9
+  header:
+    text: 攻读学位期间学术论文和科研成果目录
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: decimal
+- id: section_10
+  header:
+    text: 致  谢
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    alignment: center
+  footer:
+    page_number:
+      format: decimal
+headings:
+- level: 1
+  size: 16.0pt
+  bold: true
+  font:
+    east_asian: 黑体
+  spacing:
+    before: 17.0pt
+    after: 16.5pt
+    line: 28.9pt
+  has_numbering: true
+- level: 2
+  size: 14.0pt
+  bold: true
+  font:
+    east_asian: 黑体
+    western: Arial
+  spacing:
+    before: 13.0pt
+    after: 13.0pt
+    line: 20.8pt
+  has_numbering: true
+- level: 3
+  size: 13.0pt
+  bold: true
+  font:
+    east_asian: 黑体
+    western: Times New Roman
+  spacing:
+    before: 13.0pt
+    after: 13.0pt
+    line: 20.8pt
+  has_numbering: true
+- level: 4
+  size: 12.0pt
+  bold: true
+  font:
+    east_asian: 黑体
+    western: Arial
+  spacing:
+    before: 14.0pt
+    after: 14.5pt
+    line: 18.6pt
+  has_numbering: true
+- level: 5
+  size: 14.0pt
+  bold: true
+  spacing:
+    before: 14.0pt
+    after: 14.5pt
+    line: 18.6pt
+  has_numbering: true
+- level: 6
+  size: 12.0pt
+  bold: true
+  font:
+    east_asian: 黑体
+    western: Arial
+  spacing:
+    before: 12.0pt
+    after: 3.2pt
+    line: 15.85pt
+  has_numbering: true
+- level: 7
+  size: 12.0pt
+  bold: true
+  spacing:
+    before: 12.0pt
+    after: 3.2pt
+    line: 15.85pt
+  has_numbering: true
+- level: 8
+  size: 12.0pt
+  bold: false
+  font:
+    east_asian: 黑体
+    western: Arial
+  spacing:
+    before: 12.0pt
+    after: 3.2pt
+    line: 15.85pt
+  has_numbering: true
+- level: 9
+  size: 10.5pt
+  bold: false
+  font:
+    east_asian: 黑体
+    western: Arial
+  spacing:
+    before: 12.0pt
+    after: 3.2pt
+    line: 15.85pt
+  has_numbering: true
+body:
+  font:
+    east_asian: 宋体
+    western: Times
+  size: 12.0pt
+  alignment: justified
+  first_line_indent: 1chars
+abstract:
+  chinese:
+    title:
+      font:
+        east_asian: 黑体
+      size: 18pt
+      bold: true
+      alignment: center
+    content:
+      font:
+        east_asian: 宋体
+      size: 12pt
+      line_spacing: 20pt
+    keywords:
+      label: 关键词：
+      label_bold: true
+      size: 12pt
+  english:
+    title:
+      font:
+        western: Arial
+      size: 16pt
+      bold: true
+      alignment: center
+    content:
+      font:
+        western: Times New Roman
+      size: 12pt
+      line_spacing: 20pt
+    keywords:
+      label: 'Key words: '
+      label_bold: true
+      size: 12pt
+cover:
+  chinese:
+    logo: true
+    fields:
+      font:
+        east_asian: 黑体
+      size: 14pt
+      bold: true
+    title:
+      font:
+        east_asian: 黑体
+      size: 22pt
+      bold: true
+      alignment: center
+  english:
+    fields:
+      font:
+        western: Times New Roman
+      size: 14pt
+    title_font:
+      western: Times New Roman
+    title_size: 16pt
+toc:
+  title:
+    font:
+      east_asian: 黑体
+    size: 16pt
+    bold: true
+    alignment: center
+  levels:
+  - level: 1
+    size: 14.0pt
+    dot_leader: true
+  - level: 2
+    size: 12.0pt
+    dot_leader: true
+    indent: 2chars
+  - level: 3
+    size: 10.5pt
+    dot_leader: true
+    indent: 4chars
+figures:
+  caption:
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    bold: true
+    alignment: center
+    numbering: 图%1.%2
+    position: below
+    spacing:
+      before: 6pt
+      after: 12pt
+  note:
+    size: 9pt
+    alignment: justify
+tables:
+  caption:
+    font:
+      east_asian: 黑体
+      western: Times New Roman
+    size: 10.5pt
+    bold: true
+    alignment: center
+    numbering: 表%1.%2
+    position: above
+    spacing:
+      before: 6pt
+      after: 6pt
+  content:
+    font:
+      east_asian: 宋体
+    size: 10.5pt
+  note:
+    size: 9pt
+  borders:
+    top:
+      style: single
+      width: 1.5pt
+    bottom:
+      style: single
+      width: 1.5pt
+    header_bottom:
+      style: single
+      width: 0.75pt
+    left: none
+    right: none
+    inside_h: none
+    inside_v: none
+equations:
+  font:
+    western: Times New Roman
+  size: 12pt
+  numbering: (%1.%2)
+  numbering_position: right
+references:
+  title:
+    font:
+      east_asian: 黑体
+    size: 16pt
+    bold: true
+    alignment: center
+  entry:
+    font:
+      east_asian: 宋体
+      western: Times New Roman
+    size: 10.5pt
+    hanging_indent: 2chars
+    line_spacing: 16pt
+  citation:
+    format: '%n'
+    bracket: square
+    superscript: true
+footnotes:
+  font:
+    east_asian: 宋体
+    western: Times New Roman
+  size: 9.0pt
+  alignment: justify
+  spacing:
+    before: 0pt
+    after: 0pt
+    line: '1.0'
+misc:
+  appendix:
+    title:
+      font:
+        east_asian: 黑体
+      size: 16pt
+      bold: true
+      alignment: center
+      spacing:
+        before: 18pt
+        after: 18pt
+        line: '1.5'
+    content:
+      font:
+        east_asian: 宋体
+        western: Times New Roman
+      size: 12pt
+  acknowledgments:
+    title:
+      font:
+        east_asian: 黑体
+      size: 16pt
+      bold: true
+      alignment: center
+      spacing:
+        before: 18pt
+        after: 18pt
+        line: '1.5'
+    content:
+      font:
+        east_asian: 宋体
+        western: Times New Roman
+      size: 12pt
+  achievements:
+    title:
+      font:
+        east_asian: 黑体
+      size: 16pt
+      bold: true
+      alignment: center
+      spacing:
+        before: 18pt
+        after: 18pt
+        line: '1.5'
+    content:
+      font:
+        east_asian: 宋体
+        western: Times New Roman
+      size: 12pt
