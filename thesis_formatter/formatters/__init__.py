@@ -8,3 +8,6 @@ from thesis_formatter.formatters import page       # noqa: F401 — 导入即注
 from thesis_formatter.formatters import defaults   # noqa: F401
 from thesis_formatter.formatters import sections   # noqa: F401
 from thesis_formatter.formatters import headings   # noqa: F401
+from thesis_formatter.formatters import body       # noqa: F401
+from thesis_formatter.formatters import abstract   # noqa: F401
+from thesis_formatter.formatters import cover      # noqa: F401
