@@ -1,28 +1,45 @@
 # thesis_formatter/formatters/headings.py
 """标题样式 + 多级编号 (Heading 1-9)"""
 
+import warnings
 from docx.shared import Pt
 from docx.oxml.ns import qn, nsdecls
 from docx.oxml import parse_xml
+from docx.enum.style import WD_STYLE_TYPE
 
 from thesis_formatter.formatters.base import Formatter, register
 from thesis_formatter.units import parse_line_spacing
+
+
+def _find_heading_style(document, lvl: int):
+    """查找 heading N 段落样式，兼容 WPS 数字ID 和 Word 命名"""
+    candidates = [
+        f"heading {lvl}",
+        f"Heading {lvl}",
+        f"标题 {lvl}",
+        str(lvl + 1),  # WPS 数字 styleId fallback
+    ]
+    for key in candidates:
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", UserWarning)
+                style = document.styles[key]
+            if style.type == WD_STYLE_TYPE.PARAGRAPH:
+                return style
+        except KeyError:
+            continue
+    return None
 
 
 @register
 class HeadingsFormatter(Formatter):
     config_key = "headings"
 
-    # Word 内置 heading 样式 ID: heading 1 → styleId="2", heading 2 → "3", ...
-    STYLE_ID_MAP = {1: "2", 2: "3", 3: "4", 4: "5", 5: "6", 6: "7", 7: "8", 8: "9", 9: "10"}
-
     def extract(self, document) -> dict:
         headings = []
         for lvl in range(1, 10):
-            style_id = self.STYLE_ID_MAP[lvl]
-            try:
-                style = document.styles[style_id]
-            except KeyError:
+            style = _find_heading_style(document, lvl)
+            if style is None:
                 break
             font = style.font
             heading = {
@@ -76,12 +93,8 @@ class HeadingsFormatter(Formatter):
     def apply(self, document, config: list[dict]) -> None:
         for h_cfg in config:
             lvl = h_cfg["level"]
-            style_id = self.STYLE_ID_MAP.get(lvl)
-            if style_id is None:
-                continue
-            try:
-                style = document.styles[style_id]
-            except KeyError:
+            style = _find_heading_style(document, lvl)
+            if style is None:
                 continue
             # 字体/字号/加粗
             if "size" in h_cfg:

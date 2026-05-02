@@ -130,6 +130,7 @@ headings:
 - level: 1
   size: 16.0pt
   bold: true
+  alignment: center
   font:
     east_asian: 黑体
   spacing:
@@ -148,6 +149,7 @@ headings:
     after: 13.0pt
     line: 20.8pt
   has_numbering: true
+  alignment: left
 - level: 3
   size: 13.0pt
   bold: true
@@ -159,6 +161,7 @@ headings:
     after: 13.0pt
     line: 20.8pt
   has_numbering: true
+  alignment: left
 - level: 4
   size: 12.0pt
   bold: true
@@ -170,6 +173,7 @@ headings:
     after: 14.5pt
     line: 18.6pt
   has_numbering: true
+  alignment: left
 - level: 5
   size: 14.0pt
   bold: true
@@ -178,6 +182,7 @@ headings:
     after: 14.5pt
     line: 18.6pt
   has_numbering: true
+  alignment: left
 - level: 6
   size: 12.0pt
   bold: true
@@ -189,6 +194,7 @@ headings:
     after: 3.2pt
     line: 15.85pt
   has_numbering: true
+  alignment: left
 - level: 7
   size: 12.0pt
   bold: true
@@ -197,6 +203,7 @@ headings:
     after: 3.2pt
     line: 15.85pt
   has_numbering: true
+  alignment: left
 - level: 8
   size: 12.0pt
   bold: false
@@ -208,6 +215,7 @@ headings:
     after: 3.2pt
     line: 15.85pt
   has_numbering: true
+  alignment: left
 - level: 9
   size: 10.5pt
   bold: false
@@ -219,13 +227,14 @@ headings:
     after: 3.2pt
     line: 15.85pt
   has_numbering: true
+  alignment: left
 body:
   font:
     east_asian: 宋体
     western: Times
   size: 12.0pt
   alignment: justified
-  first_line_indent: 1chars
+  first_line_indent: 2chars
 abstract:
   chinese:
     title:

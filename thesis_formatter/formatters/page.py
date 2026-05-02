@@ -24,13 +24,13 @@ class PageFormatter(Formatter):
         result = {
             "size": self._detect_page_size(section),
             "margins": {
-                "top": f"{dxa_to_cm(section.top_margin.dxa)}cm",
-                "bottom": f"{dxa_to_cm(section.bottom_margin.dxa)}cm",
-                "left": f"{dxa_to_cm(section.left_margin.dxa)}cm",
-                "right": f"{dxa_to_cm(section.right_margin.dxa)}cm",
+                "top": f"{dxa_to_cm(section.top_margin.twips)}cm",
+                "bottom": f"{dxa_to_cm(section.bottom_margin.twips)}cm",
+                "left": f"{dxa_to_cm(section.left_margin.twips)}cm",
+                "right": f"{dxa_to_cm(section.right_margin.twips)}cm",
             }
         }
-        gutter = section.gutter.dxa
+        gutter = section.gutter.twips
         if gutter > 0:
             result["gutter"] = f"{dxa_to_cm(gutter)}cm"
         return result

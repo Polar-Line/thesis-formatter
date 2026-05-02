@@ -1,4 +1,5 @@
 from docx.shared import Pt
+from docx.enum.style import WD_STYLE_TYPE
 from thesis_formatter.formatters.base import Formatter, register
 from thesis_formatter.units import parse_dimension, parse_line_spacing
 
@@ -9,7 +10,7 @@ class BodyFormatter(Formatter):
     def extract(self, document) -> dict:
         style = None
         for s in document.styles:
-            if s.name and "正文" in s.name:
+            if s.name and "正文" in s.name and s.type == WD_STYLE_TYPE.PARAGRAPH:
                 style = s
                 break
         if style is None:
