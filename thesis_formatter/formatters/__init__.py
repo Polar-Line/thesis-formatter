@@ -2,3 +2,6 @@
 """Formatter 模块 — 导入即自动注册到全局注册表"""
 
 from thesis_formatter.formatters.base import Formatter, register, get_formatter, all_formatters
+
+# 按执行优先级导入（Page 最先）
+from thesis_formatter.formatters import page       # noqa: F401 — 导入即注册
