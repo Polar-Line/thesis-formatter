@@ -7,3 +7,4 @@ from thesis_formatter.formatters.base import Formatter, register, get_formatter,
 from thesis_formatter.formatters import page       # noqa: F401 — 导入即注册
 from thesis_formatter.formatters import defaults   # noqa: F401
 from thesis_formatter.formatters import sections   # noqa: F401
+from thesis_formatter.formatters import headings   # noqa: F401
