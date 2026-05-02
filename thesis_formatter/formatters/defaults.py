@@ -14,7 +14,8 @@ class DefaultsFormatter(Formatter):
     def extract(self, document) -> dict:
         style = document.styles["Normal"]
         font = style.font
-        result = {"size": f"{halfpt_to_pt(font.size.pt * 2)}pt"}
+        size_pt = font.size.pt if font.size else 10.5
+        result = {"size": f"{size_pt}pt"}
         # 提取东西方字体
         rpr = style.element.find(
             ".//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts"

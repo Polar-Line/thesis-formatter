@@ -6,3 +6,5 @@ __pycache__/
 dist/
 build/
 .pytest_cache/
+*.docx
+郑大毕业论文（设计）模板-V2.docx
