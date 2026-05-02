@@ -11,3 +11,10 @@ from thesis_formatter.formatters import headings   # noqa: F401
 from thesis_formatter.formatters import body       # noqa: F401
 from thesis_formatter.formatters import abstract   # noqa: F401
 from thesis_formatter.formatters import cover      # noqa: F401
+from thesis_formatter.formatters import toc        # noqa: F401
+from thesis_formatter.formatters import figures    # noqa: F401
+from thesis_formatter.formatters import tables     # noqa: F401
+from thesis_formatter.formatters import equations  # noqa: F401
+from thesis_formatter.formatters import references # noqa: F401
+from thesis_formatter.formatters import footnotes  # noqa: F401
+from thesis_formatter.formatters import misc       # noqa: F401
