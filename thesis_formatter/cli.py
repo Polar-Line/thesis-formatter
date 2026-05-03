@@ -3,11 +3,12 @@
 
 import argparse
 import io
+import logging
 import sys
 from pathlib import Path
 
 # Wrap stdout to avoid UnicodeEncodeError on Windows GBK consoles
-if sys.stdout.encoding.lower() in ("gbk", "cp936", "cp950", "cp932"):
+if sys.stdout.encoding and sys.stdout.encoding.lower() in ("gbk", "cp936", "cp950", "cp932"):
     sys.stdout = io.TextIOWrapper(
         sys.stdout.buffer, encoding="utf-8", errors="replace"
     )
@@ -15,12 +16,49 @@ if sys.stdout.encoding.lower() in ("gbk", "cp936", "cp950", "cp932"):
 from thesis_formatter.engine import Engine
 from thesis_formatter.extractor import Extractor
 
+logger = logging.getLogger("thesis_formatter")
+
+
+def _check_file(path: str, label: str) -> Path:
+    """检查文件是否存在且为 .docx"""
+    p = Path(path)
+    if not p.exists():
+        print(f"错误: {label}不存在: {path}", file=sys.stderr)
+        sys.exit(1)
+    if p.suffix.lower() != ".docx":
+        print(f"错误: {label}必须是 .docx 格式，当前: {p.suffix}", file=sys.stderr)
+        sys.exit(1)
+    return p
+
+
+def _parse_cover_pages(value: str) -> list[int] | None:
+    """解析封面页码参数。支持 '1' 或 '1,2,3'，返回 None 表示跳过。"""
+    value = value.strip()
+    if not value or value in ("无", "no", "none", "0"):
+        return None
+    try:
+        pages = [int(x.strip()) for x in value.split(",") if x.strip()]
+        return pages if pages else None
+    except ValueError:
+        print(f"错误: 页码格式不正确: '{value}'，应为数字，多页用逗号分隔", file=sys.stderr)
+        sys.exit(1)
+
+
+def _ask_cover_pages(template_name: str) -> list[int] | None:
+    """交互式询问封面页码。"""
+    try:
+        answer = input(f"模板 {template_name} 中的封面页是第几页？(输入页码如 1 或 1,2,3，输入 '无' 跳过): ").strip()
+    except (EOFError, KeyboardInterrupt):
+        return None
+    return _parse_cover_pages(answer)
+
 
 def main(argv: list[str] | None = None):
     parser = argparse.ArgumentParser(
         prog="thesis-fmt",
         description="毕业论文格式自动调整工具"
     )
+    parser.add_argument("-v", "--verbose", action="store_true", help="显示详细日志")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     # extract
@@ -39,6 +77,8 @@ def main(argv: list[str] | None = None):
     p_format.add_argument("thesis", type=str, help="论文 .docx 路径")
     p_format.add_argument("--template", "-t", type=str, required=True, help="学校模板 .docx 路径")
     p_format.add_argument("-o", "--output", type=str, default="formatted.docx", help="输出路径")
+    p_format.add_argument("--cover-page", type=str, default=None,
+                          help="封面页码（如 1 或 1,2,3），省略则交互式询问")
 
     # validate
     p_validate = subparsers.add_parser("validate", help="验证配置完整性")
@@ -46,33 +86,56 @@ def main(argv: list[str] | None = None):
 
     args = parser.parse_args(argv)
 
+    # 配置日志
+    level = logging.DEBUG if args.verbose else logging.WARNING
+    logging.basicConfig(level=level, format="%(levelname)s: %(message)s")
+
     if args.command == "extract":
-        extractor = Extractor(args.template)
+        template = _check_file(args.template, "模板文件")
+        print(f"正在从模板提取格式规则: {template.name}")
+        extractor = Extractor(str(template))
         extractor.save(args.output)
         print(f"格式规则已提取到: {args.output}")
 
     elif args.command == "apply":
-        engine = Engine(args.config)
-        engine.apply(args.thesis, args.output)
+        thesis = _check_file(args.thesis, "论文文件")
+        config = _check_file(args.config, "配置文件")
+        print(f"正在格式化: {thesis.name}")
+        engine = Engine(str(config))
+        engine.apply(str(thesis), args.output)
         print(f"格式化完成: {args.output}")
 
     elif args.command == "format":
-        extractor = Extractor(args.template)
-        config_path = Path(args.template).stem + "_config.yaml"
-        extractor.save(str(config_path))
-        engine = Engine(str(config_path))
-        engine.apply(args.thesis, args.output)
+        thesis = _check_file(args.thesis, "论文文件")
+        template = _check_file(args.template, "模板文件")
+        print(f"正在从模板提取格式规则: {template.name}")
+        config_path = template.stem + "_config.yaml"
+        extractor = Extractor(str(template))
+        extractor.save(config_path)
+
+        # 封面页处理
+        cover_pages = None
+        if args.cover_page is not None:
+            cover_pages = _parse_cover_pages(args.cover_page)
+        else:
+            cover_pages = _ask_cover_pages(template.name)
+
+        print(f"正在格式化: {thesis.name}")
+        engine = Engine(config_path)
+        engine.apply(str(thesis), args.output,
+                     cover_pages=cover_pages, template_path=str(template))
         print(f"格式化完成: {args.output}")
 
     elif args.command == "validate":
-        engine = Engine(args.config)
+        config = _check_file(args.config, "配置文件")
+        engine = Engine(str(config))
         warnings = engine.validate_config()
         if warnings:
-            print("⚠ 配置警告:")
+            print("配置警告:")
             for w in warnings:
                 print(f"  - {w}")
         else:
-            print("✓ 配置验证通过")
+            print("配置验证通过")
 
     else:
         parser.print_help()

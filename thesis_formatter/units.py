@@ -58,6 +58,11 @@ def parse_dimension(value: str, font_size_pt: float = 12) -> int:
     raise ValueError(f"Cannot parse dimension: {value}")
 
 
+def parse_pt(value, default: float = 12.0) -> float:
+    """解析 pt 值字符串为浮点数: '12pt' → 12.0, '10.5' → 10.5"""
+    return float(str(value).replace("pt", "").strip())
+
+
 def parse_line_spacing(value) -> tuple:
     """Parse line spacing: '20pt' → (400, 'exact'), '1.5' → (360, 'auto'), '1.0' → (240, 'auto')"""
     value = str(value).strip().lower()
@@ -65,4 +70,4 @@ def parse_line_spacing(value) -> tuple:
         return (round(float(value[:-2]) * DXA_PER_PT), "exact")
     else:
         ratio = float(value)
-        return (round(240 * ratio), "auto")
+        return (round(240 * ratio), "multiple")

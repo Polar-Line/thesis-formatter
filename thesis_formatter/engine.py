@@ -1,5 +1,9 @@
 """核心引擎：读取 YAML 配置，分类段落，应用格式 + 分节"""
 
+from __future__ import annotations
+
+import logging
+import re
 import yaml
 from pathlib import Path
 from docx import Document
@@ -9,11 +13,13 @@ from docx.oxml import parse_xml
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from thesis_formatter.formatters import all_formatters
-from thesis_formatter.classifier import Classifier, ParaRole
-from thesis_formatter.units import parse_line_spacing
+from thesis_formatter.classifier import Classifier, ParaRole, _RE_TOC_TITLE
+from thesis_formatter.units import parse_line_spacing, parse_pt
+
+logger = logging.getLogger(__name__)
 
 # 标题级别 → Word 内置样式名称
-LEVEL_STYLE = {
+LEVEL_STYLE: dict[int, str] = {
     1: "Heading 1",
     2: "Heading 2",
     3: "Heading 3",
@@ -21,17 +27,32 @@ LEVEL_STYLE = {
     5: "Heading 5",
 }
 
+_RE_HEADING_LEVEL = re.compile(r'^\s*(\d+(?:\.\d+)*)\s*')
+
+_ALIGN_MAP = {
+    "center": WD_ALIGN_PARAGRAPH.CENTER,
+    "left": WD_ALIGN_PARAGRAPH.LEFT,
+    "justified": WD_ALIGN_PARAGRAPH.JUSTIFY,
+}
+
 
 class Engine:
-    def __init__(self, config_path: str | Path):
+    """论文格式化核心引擎。
+
+    读取 YAML 配置，对 .docx 文档执行：段落分类 → 格式应用 → 分节 → 页眉设置。
+    """
+
+    def __init__(self, config_path: str | Path) -> None:
         self.config_path = Path(config_path)
-        self.config = self._load_config()
+        self.config: dict = self._load_config()
 
     def _load_config(self) -> dict:
         with open(self.config_path, encoding="utf-8") as f:
             return yaml.safe_load(f)
 
-    def apply(self, input_path: str, output_path: str) -> None:
+    def apply(self, input_path: str, output_path: str,
+              cover_pages: list[int] | None = None,
+              template_path: str | None = None) -> None:
         doc = Document(input_path)
 
         # 1. 文档级设置
@@ -42,13 +63,14 @@ class Engine:
             if key in self.config:
                 try:
                     formatter.apply(doc, self.config[key])
-                except Exception:
-                    pass
+                except Exception as e:
+                    logger.warning("格式化器 '%s' 执行失败: %s", key, e)
 
         # 2. 分类 + 识别章节边界（排除目录区域）
         classifier = Classifier(self.config)
         paras = doc.paragraphs
         in_toc = False
+        toc_ended = False
         chapter_indices = []
         for i, para in enumerate(paras):
             t = para.text.strip()
@@ -56,10 +78,14 @@ class Engine:
             if not t:
                 continue
             # 追踪是否在目录区内
-            if "toc" in sn.lower() or (len(t) < 10 and "目" in t and "录" in t):
-                in_toc = True
-            if in_toc and "toc" not in sn.lower() and len(t) > 100:
-                in_toc = False  # 离开目录区
+            if not toc_ended:
+                if "toc" in sn.lower() or _RE_TOC_TITLE.match(t):
+                    in_toc = True
+                elif in_toc:
+                    # 离开目录区：遇到非 toc 样式、非目录条目的长段落
+                    if not self._is_toc_entry(t) and len(t) > 15:
+                        in_toc = False
+                        toc_ended = True
             if in_toc:
                 continue
             role = classifier.classify(t, sn)
@@ -73,8 +99,8 @@ class Engine:
                 prev_idx = idx - 1
                 while prev_idx >= 0 and not paras[prev_idx].text.strip():
                     prev_idx -= 1
-                if prev_idx >= 1:  # 不在封面区域前插分节符
-                    self._add_section_break(paras[prev_idx])
+                if prev_idx >= 0:
+                    self._add_section_break(paras[prev_idx], doc)
 
         # 4. 段落格式 + 样式分配
         self._format_paragraphs(doc, classifier)
@@ -82,10 +108,22 @@ class Engine:
         # 5. 设置每个 section 的页眉
         self._apply_section_headers(doc, classifier)
 
+        # 6. 最后插入封面页（格式化完成后，封面不受任何格式调整影响）
+        if cover_pages and template_path:
+            try:
+                from thesis_formatter.cover_inserter import extract_pages, insert_cover
+                source_doc = Document(template_path)
+                elements = extract_pages(template_path, cover_pages)
+                if elements:
+                    insert_cover(doc, elements, source_doc)
+                    logger.info("已插入封面页: %s", cover_pages)
+            except Exception as e:
+                logger.warning("封面页插入失败: %s", e)
+
         doc.save(output_path)
 
-    def _add_section_break(self, para) -> None:
-        """在指定段落后添加下一页分节符"""
+    def _add_section_break(self, para, doc=None) -> None:
+        """在指定段落后添加下一页分节符，页边距从文档第一个 section 继承"""
         pPr = para._p.find(qn("w:pPr"))
         if pPr is None:
             pPr = parse_xml(f'<w:pPr {nsdecls("w")}/>')
@@ -94,12 +132,28 @@ class Engine:
         existing = pPr.find(qn("w:sectPr"))
         if existing is not None:
             pPr.remove(existing)
+        # 从文档第一个 section 读取页面属性，避免硬编码
+        if doc and doc.sections:
+            sec = doc.sections[0]
+            pgSz = (f'w:w="{sec.page_width.twips}" w:h="{sec.page_height.twips}"')
+            pgMar = (
+                f'w:top="{sec.top_margin.twips}" w:right="{sec.right_margin.twips}"'
+                f' w:bottom="{sec.bottom_margin.twips}" w:left="{sec.left_margin.twips}"'
+                f' w:header="{sec.header_distance.twips}"'
+                f' w:footer="{sec.footer_distance.twips}"'
+                f' w:gutter="{sec.gutter.twips}"'
+            )
+        else:
+            pgSz = 'w:w="11906" w:h="16838"'
+            pgMar = (
+                'w:top="1440" w:right="1803" w:bottom="1440" w:left="1803"'
+                ' w:header="851" w:footer="992" w:gutter="283"'
+            )
         sectPr = parse_xml(
             f'<w:sectPr {nsdecls("w")}>'
             f'<w:type w:val="nextPage"/>'
-            f'<w:pgSz w:w="11906" w:h="16838"/>'
-            f'<w:pgMar w:top="1440" w:right="1803" w:bottom="1440" w:left="1803"'
-            f' w:header="851" w:footer="992" w:gutter="283"/>'
+            f'<w:pgSz {pgSz}/>'
+            f'<w:pgMar {pgMar}/>'
             f'</w:sectPr>'
         )
         pPr.append(sectPr)
@@ -112,7 +166,7 @@ class Engine:
         current_chapter = ""
         section_header_set = [False] * len(sections)
 
-        for para in paras:
+        for para_idx, para in enumerate(paras):
             t = para.text.strip()
             sn = para.style.name if para.style else ""
             if not t or "toc" in sn.lower():
@@ -153,7 +207,7 @@ class Engine:
         abstract_cfg = self.config.get("abstract", {})
         heading_map = {h["level"]: h for h in headings_cfg}
 
-        for para in doc.paragraphs:
+        for para_idx, para in enumerate(doc.paragraphs):
             text = para.text.strip()
             if not text:
                 continue
@@ -193,9 +247,11 @@ class Engine:
                 self._set_style(para, 1)
                 self._fmt_inline(para, ref_cfg.get("title", {}))
             elif role == ParaRole.REF_ENTRY:
-                self._fmt_body(para, ref_cfg.get("entry", {}))
-                if ref_cfg.get("entry", {}).get("hanging_indent"):
-                    self._hanging_indent(para, ref_cfg["entry"]["hanging_indent"])
+                entry_cfg = ref_cfg.get("entry", {})
+                self._fmt_body(para, entry_cfg)
+                if entry_cfg.get("hanging_indent"):
+                    size_pt = parse_pt(entry_cfg.get("size", "10.5pt"))
+                    self._hanging_indent(para, entry_cfg["hanging_indent"], size_pt)
 
             elif role == ParaRole.TOC_TITLE:
                 self._fmt_inline(para, self.config.get("toc", {}).get("title", {}))
@@ -216,11 +272,35 @@ class Engine:
                 self._fmt_inline(para, misc.get("acknowledgments", {}).get("title", {}))
 
     def _heading_level(self, text: str) -> int:
-        import re
-        m = re.match(r'^\s*(\d+(?:\.\d+)*)\s*', text)
+        m = _RE_HEADING_LEVEL.match(text)
         if m and m.group(1):
             return min(m.group(1).count('.') + 1, 5)
         return 2
+
+    def _clear_indent(self, para) -> None:
+        """在 XML 级别彻底清除段落缩进。
+
+        关键：必须同时清除 *Chars 属性（firstLineChars/leftChars），
+        因为 Word 优先使用 *Chars 值，仅设 firstLine="0" 不够。
+        """
+        pPr = para._p.find(qn("w:pPr"))
+        if pPr is None:
+            pPr = parse_xml(f'<w:pPr {nsdecls("w")}/>')
+            para._p.insert(0, pPr)
+        ind = pPr.find(qn("w:ind"))
+        if ind is not None:
+            # 强制清零绝对值
+            ind.set(qn("w:firstLine"), "0")
+            ind.set(qn("w:left"), "0")
+            # 必须删除 *Chars 属性，否则 Word 优先使用它们
+            for attr in ("w:firstLineChars", "w:leftChars",
+                         "w:hanging", "w:hangingChars", "w:start"):
+                if ind.get(qn(attr)) is not None:
+                    del ind.attrib[qn(attr)]
+        else:
+            # 没有 ind 元素 → 显式写入零缩进
+            ind = parse_xml(f'<w:ind {nsdecls("w")} w:firstLine="0" w:left="0"/>')
+            pPr.append(ind)
 
     def _set_style(self, para, level: int) -> None:
         """只设置大纲级别（用于目录生成），不改变段落样式名（避免 Word 内置样式覆盖我们的格式）"""
@@ -237,7 +317,7 @@ class Engine:
 
     def _fmt_heading(self, para, cfg: dict) -> None:
         font_cfg = cfg.get("font", {})
-        size_pt = float(str(cfg.get("size", "12pt")).replace("pt", ""))
+        size_pt = parse_pt(cfg.get("size", "12pt"))
         bold = cfg.get("bold", False)
         ea = font_cfg.get("east_asian", "")
         we = font_cfg.get("western", "")
@@ -247,30 +327,27 @@ class Engine:
             run.font.bold = bold
             run.font.name = heading_font
             self._ea_font(run, heading_font)
-        # 清除原标题可能带的首行缩进
-        pf = para.paragraph_format
-        pf.first_line_indent = Pt(0)
-        pf.left_indent = Pt(0)
+        self._clear_indent(para)
         sp = cfg.get("spacing", {})
         pf = para.paragraph_format
         if "before" in sp:
-            pf.space_before = Pt(float(str(sp["before"]).replace("pt", "")))
+            pf.space_before = Pt(parse_pt(sp["before"]))
         if "after" in sp:
-            pf.space_after = Pt(float(str(sp["after"]).replace("pt", "")))
+            pf.space_after = Pt(parse_pt(sp["after"]))
         if "line" in sp:
             v, rule = parse_line_spacing(sp["line"])
             if rule == "exact":
                 pf.line_spacing = Pt(v / 20)
+            elif rule == "multiple":
+                pf.line_spacing = v / 240
         if "alignment" in cfg:
-            a = {"center": WD_ALIGN_PARAGRAPH.CENTER, "left": WD_ALIGN_PARAGRAPH.LEFT,
-                 "justified": WD_ALIGN_PARAGRAPH.JUSTIFY}
-            pf.alignment = a.get(cfg["alignment"])
+            pf.alignment = _ALIGN_MAP.get(cfg["alignment"])
 
     def _fmt_body(self, para, cfg: dict) -> None:
         if not cfg:
             return
         font_cfg = cfg.get("font", {})
-        size_pt = float(str(cfg.get("size", "12pt")).replace("pt", ""))
+        size_pt = parse_pt(cfg.get("size", "12pt"))
         for run in para.runs:
             run.font.size = Pt(size_pt)
             if font_cfg.get("east_asian"):
@@ -287,13 +364,19 @@ class Engine:
             v, rule = parse_line_spacing(ls)
             if rule == "exact":
                 pf.line_spacing = Pt(v / 20)
+            elif rule == "multiple":
+                pf.line_spacing = v / 240  # python-docx expects a float ratio
         sl = cfg.get("spacing", {}).get("line")
         if sl and not ls:
             v, rule = parse_line_spacing(sl)
             if rule == "exact":
                 pf.line_spacing = Pt(v / 20)
+            elif rule == "multiple":
+                pf.line_spacing = v / 240
 
     def _fmt_inline(self, para, cfg: dict) -> None:
+        # 始终清除缩进（无论 cfg 是否为空，避免样式级缩进"透出"）
+        self._clear_indent(para)
         if not cfg:
             return
         font_cfg = cfg.get("font", {})
@@ -301,31 +384,32 @@ class Engine:
         bold = cfg.get("bold")
         for run in para.runs:
             if size_str:
-                run.font.size = Pt(float(str(size_str).replace("pt", "")))
+                run.font.size = Pt(parse_pt(size_str))
             if bold is not None:
                 run.font.bold = bold
             if font_cfg.get("east_asian"):
                 self._ea_font(run, font_cfg["east_asian"])
             if font_cfg.get("western"):
                 run.font.name = font_cfg["western"]
-        pf = para.paragraph_format
-        pf.first_line_indent = Pt(0)  # 清除原标题带的首行缩进
-        pf.left_indent = Pt(0)
         sp = cfg.get("spacing", {})
         if "before" in sp:
-            pf.space_before = Pt(float(str(sp["before"]).replace("pt", "")))
+            para.paragraph_format.space_before = Pt(parse_pt(sp["before"]))
         if "after" in sp:
-            pf.space_after = Pt(float(str(sp["after"]).replace("pt", "")))
+            para.paragraph_format.space_after = Pt(parse_pt(sp["after"]))
         if "line" in sp:
             v, rule = parse_line_spacing(sp["line"])
             if rule == "exact":
-                pf.line_spacing = Pt(v / 20)
+                para.paragraph_format.line_spacing = Pt(v / 20)
+            elif rule == "multiple":
+                para.paragraph_format.line_spacing = v / 240
+        if "alignment" in cfg:
+            para.paragraph_format.alignment = _ALIGN_MAP.get(cfg["alignment"])
 
-    def _hanging_indent(self, para, indent_str: str) -> None:
+    def _hanging_indent(self, para, indent_str: str, size_pt: float = 10.5) -> None:
         chars = float(str(indent_str).replace("chars", ""))
         pf = para.paragraph_format
-        pf.first_line_indent = Pt(-chars * 10.5)
-        pf.left_indent = Pt(chars * 10.5)
+        pf.first_line_indent = Pt(-chars * size_pt)
+        pf.left_indent = Pt(chars * size_pt)
 
     def _ea_font(self, run, name: str) -> None:
         rpr = run._r.find(qn("w:rPr"))
@@ -341,6 +425,11 @@ class Engine:
             )
             rpr.insert(0, rfs)
         rfs.set(qn("w:eastAsia"), name)
+
+    @staticmethod
+    def _is_toc_entry(text: str) -> bool:
+        """检测是否像目录条目（有前导点或页码）"""
+        return bool(re.search(r'\.{3,}\s*\d+$', text)) or bool(re.search(r'\t\d+$', text))
 
     def validate_config(self) -> list[str]:
         warnings = []

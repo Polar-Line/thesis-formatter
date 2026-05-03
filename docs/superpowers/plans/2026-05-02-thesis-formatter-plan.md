@@ -81,7 +81,7 @@ __version__ = "0.1.0"
 - [ ] **Step 3: 安装开发模式并验证**
 
 ```bash
-cd "/c/Users/Lenovo/Desktop/论文格式调整项目"
+cd "your-project-directory"
 pip install -e ".[dev]"
 # Expected: Successfully installed thesis-formatter with python-docx, pyyaml, pytest
 ```
@@ -1452,7 +1452,7 @@ class MiscFormatter(Formatter):
 
 ---
 
-### Task 15: 集成测试 — 郑大模板 → YAML → 格式化
+### Task 15: 集成测试 — 模板 → YAML → 格式化
 
 **Files:**
 - Create: `tests/test_integration.py`
@@ -1466,13 +1466,13 @@ from pathlib import Path
 from thesis_formatter.extractor import Extractor
 from thesis_formatter.engine import Engine
 
-TEMPLATE_PATH = Path(__file__).parent.parent / "郑大毕业论文（设计）模板-V2.docx"
+TEMPLATE_PATH = Path(__file__).parent.parent / "tests" / "fixtures" / "test_template.docx"
 
 
 @pytest.mark.integration
-def test_extract_from_zhengzhou_template():
+def test_extract_from_template():
     if not TEMPLATE_PATH.exists():
-        pytest.skip("郑大模板文件未找到")
+        pytest.skip("测试模板文件未找到")
     extractor = Extractor(str(TEMPLATE_PATH))
     config = extractor.extract()
 
@@ -1491,7 +1491,7 @@ def test_extract_from_zhengzhou_template():
 def test_apply_to_template_itself_is_idempotent(tmp_path):
     """对模板自身应用其提取的格式，应该不改变关键属性"""
     if not TEMPLATE_PATH.exists():
-        pytest.skip("郑大模板文件未找到")
+        pytest.skip("测试模板文件未找到")
 
     # 1. 提取格式
     extractor = Extractor(str(TEMPLATE_PATH))
@@ -1522,22 +1522,22 @@ def test_apply_to_template_itself_is_idempotent(tmp_path):
 
 ---
 
-### Task 16: 生成郑大预设配置
+### Task 16: 生成示例预设配置
 
 **Files:**
-- Create: `configs/zhengzhou_university.yaml`
+- Create: `configs/example_config.yaml`
 
 - [ ] **Step 1: 运行 extract 命令生成配置**
 
 ```bash
-thesis-fmt extract "郑大毕业论文（设计）模板-V2.docx" -o configs/zhengzhou_university.yaml
-# Expected: 格式规则已提取到: configs/zhengzhou_university.yaml
+thesis-fmt extract "学校模板.docx" -o configs/example_config.yaml
+# Expected: 格式规则已提取到: configs/example_config.yaml
 ```
 
 - [ ] **Step 2: 验证生成的 YAML 文件可读**
 
 ```bash
-thesis-fmt validate configs/zhengzhou_university.yaml
+thesis-fmt validate configs/example_config.yaml
 # Expected: ✓ 配置验证通过
 ```
 
@@ -1562,4 +1562,4 @@ thesis-fmt validate configs/zhengzhou_university.yaml
 | 内容 | 13. Equations + Refs + Footnotes | 3 |
 | 内容 | 14. Misc Formatter | 3 |
 | 集成 | 15. 集成测试 | 全部 |
-| 交付 | 16. 生成郑大配置 | 全部 |
+| 交付 | 16. 生成示例配置 | 全部 |
