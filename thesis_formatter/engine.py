@@ -13,8 +13,8 @@ from docx.oxml import parse_xml
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 from thesis_formatter.formatters import all_formatters
-from thesis_formatter.classifier import Classifier, ParaRole, _RE_TOC_TITLE
-from thesis_formatter.units import parse_line_spacing, parse_pt
+from thesis_formatter.classifier import Classifier, ParaRole, _RE_TOC_TITLE, is_toc_like
+from thesis_formatter.units import apply_line_spacing, parse_pt
 
 logger = logging.getLogger(__name__)
 
@@ -83,7 +83,7 @@ class Engine:
                     in_toc = True
                 elif in_toc:
                     # 离开目录区：遇到非 toc 样式、非目录条目的长段落
-                    if not self._is_toc_entry(t) and len(t) > 15:
+                    if not is_toc_like(t) and len(t) > 15:
                         in_toc = False
                         toc_ended = True
             if in_toc:
@@ -335,11 +335,7 @@ class Engine:
         if "after" in sp:
             pf.space_after = Pt(parse_pt(sp["after"]))
         if "line" in sp:
-            v, rule = parse_line_spacing(sp["line"])
-            if rule == "exact":
-                pf.line_spacing = Pt(v / 20)
-            elif rule == "multiple":
-                pf.line_spacing = v / 240
+            apply_line_spacing(pf, sp["line"])
         if "alignment" in cfg:
             pf.alignment = _ALIGN_MAP.get(cfg["alignment"])
 
@@ -361,18 +357,10 @@ class Engine:
             pf.first_line_indent = Pt(chars * size_pt)
         ls = cfg.get("line_spacing")
         if ls:
-            v, rule = parse_line_spacing(ls)
-            if rule == "exact":
-                pf.line_spacing = Pt(v / 20)
-            elif rule == "multiple":
-                pf.line_spacing = v / 240  # python-docx expects a float ratio
+            apply_line_spacing(pf, ls)
         sl = cfg.get("spacing", {}).get("line")
         if sl and not ls:
-            v, rule = parse_line_spacing(sl)
-            if rule == "exact":
-                pf.line_spacing = Pt(v / 20)
-            elif rule == "multiple":
-                pf.line_spacing = v / 240
+            apply_line_spacing(pf, sl)
 
     def _fmt_inline(self, para, cfg: dict) -> None:
         # 始终清除缩进（无论 cfg 是否为空，避免样式级缩进"透出"）
@@ -397,11 +385,7 @@ class Engine:
         if "after" in sp:
             para.paragraph_format.space_after = Pt(parse_pt(sp["after"]))
         if "line" in sp:
-            v, rule = parse_line_spacing(sp["line"])
-            if rule == "exact":
-                para.paragraph_format.line_spacing = Pt(v / 20)
-            elif rule == "multiple":
-                para.paragraph_format.line_spacing = v / 240
+            apply_line_spacing(para.paragraph_format, sp["line"])
         if "alignment" in cfg:
             para.paragraph_format.alignment = _ALIGN_MAP.get(cfg["alignment"])
 
@@ -414,26 +398,66 @@ class Engine:
     def _ea_font(self, run, name: str) -> None:
         rpr = run._r.find(qn("w:rPr"))
         if rpr is None:
-            rpr = parse_xml(
-                '<w:rPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>'
-            )
+            rpr = parse_xml(f'<w:rPr {nsdecls("w")}/>')
             run._r.insert(0, rpr)
         rfs = rpr.find(qn("w:rFonts"))
         if rfs is None:
-            rfs = parse_xml(
-                '<w:rFonts xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>'
-            )
+            rfs = parse_xml(f'<w:rFonts {nsdecls("w")}/>')
             rpr.insert(0, rfs)
         rfs.set(qn("w:eastAsia"), name)
 
-    @staticmethod
-    def _is_toc_entry(text: str) -> bool:
-        """检测是否像目录条目（有前导点或页码）"""
-        return bool(re.search(r'\.{3,}\s*\d+$', text)) or bool(re.search(r'\t\d+$', text))
+    def dry_run(self, input_path: str,
+                cover_pages: list[int] | None = None,
+                template_path: str | None = None) -> dict:
+        """试运行：分析文档但不写入输出，返回变更摘要。"""
+        doc = Document(input_path)
+        classifier = Classifier(self.config)
+        paras = doc.paragraphs
 
-    def validate_config(self) -> list[str]:
+        chapter_count = 0
+        total = len([p for p in paras if p.text.strip()])
+        for para in paras:
+            t = para.text.strip()
+            if not t:
+                continue
+            role = classifier.classify(t, para.style.name if para.style else "")
+            if role == ParaRole.CHAPTER_HEADING:
+                chapter_count += 1
+
+        errors, warnings = self.validate_config()
+        return {
+            "total_paragraphs": total,
+            "chapter_count": chapter_count,
+            "section_breaks": chapter_count,
+            "cover_pages": cover_pages,
+            "config_warnings": warnings,
+            "config_errors": errors,
+        }
+
+    def validate_config(self) -> tuple[list[str], list[str]]:
+        """验证配置完整性。返回 (errors, warnings)。"""
+        errors = []
         warnings = []
-        for key in ("page", "defaults", "body"):
+        required_keys = ("page", "defaults", "body")
+        for key in required_keys:
             if key not in self.config:
-                warnings.append(f"缺少必要配置项: '{key}'")
-        return warnings
+                errors.append(f"缺少必要配置项: '{key}'")
+
+        headings = self.config.get("headings", [])
+        if headings:
+            levels = {h.get("level") for h in headings}
+            if 1 not in levels:
+                warnings.append("headings 中缺少 level=1 的章标题定义，分节可能无法正确生成")
+            if "numbering" in self.config and not any(
+                h.get("numbering") for h in headings
+            ):
+                warnings.append("headings 中未定义 numbering，标题编号可能丢失")
+
+        body_cfg = self.config.get("body", {})
+        if body_cfg and "first_line_indent" not in body_cfg:
+            warnings.append("body 中未定义 first_line_indent，正文段落可能没有首行缩进")
+
+        if "references" not in self.config:
+            warnings.append("缺少 references 配置，参考文献格式将不被调整")
+
+        return errors, warnings

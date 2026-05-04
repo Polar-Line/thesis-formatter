@@ -63,6 +63,16 @@ def parse_pt(value, default: float = 12.0) -> float:
     return float(str(value).replace("pt", "").strip())
 
 
+def apply_line_spacing(paragraph_format, value) -> None:
+    """将行距值（如 '20pt' 或 '1.5'）应用到段落格式对象上。"""
+    from docx.shared import Pt
+    v, rule = parse_line_spacing(value)
+    if rule == "exact":
+        paragraph_format.line_spacing = Pt(v / 20)
+    elif rule == "multiple":
+        paragraph_format.line_spacing = v / 240
+
+
 def parse_line_spacing(value) -> tuple:
     """Parse line spacing: '20pt' → (400, 'exact'), '1.5' → (360, 'auto'), '1.0' → (240, 'auto')"""
     value = str(value).strip().lower()

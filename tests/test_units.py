@@ -1,9 +1,11 @@
 # tests/test_units.py
 import pytest
+from unittest.mock import MagicMock
+import pytest
 from thesis_formatter.units import (
     cm_to_dxa, pt_to_dxa, chars_to_dxa, dxa_to_cm, dxa_to_pt,
     parse_dimension, parse_line_spacing, parse_pt,
-    mm_to_dxa, halfpt_to_pt, pt_to_halfpt,
+    mm_to_dxa, halfpt_to_pt, pt_to_halfpt, apply_line_spacing,
 )
 
 
@@ -79,7 +81,7 @@ def test_parse_line_spacing_exact():
     assert val == 400  # 20 * 20 DXA_PER_PT
 
 
-def test_parse_line_spacing_auto():
+def test_parse_line_spacing_multiple():
     val, rule = parse_line_spacing("1.5")
     assert rule == "multiple"
     assert val == 360  # 240 * 1.5
@@ -89,3 +91,21 @@ def test_parse_line_spacing_single():
     val, rule = parse_line_spacing("1.0")
     assert rule == "multiple"
     assert val == 240
+
+
+class TestApplyLineSpacing:
+    def test_exact_spacing(self):
+        pf = MagicMock()
+        apply_line_spacing(pf, "20pt")
+        from docx.shared import Pt
+        assert pf.line_spacing == Pt(20.0)
+
+    def test_multiple_spacing(self):
+        pf = MagicMock()
+        apply_line_spacing(pf, "1.5")
+        assert pf.line_spacing == 1.5
+
+    def test_single_spacing(self):
+        pf = MagicMock()
+        apply_line_spacing(pf, "1.0")
+        assert pf.line_spacing == 1.0

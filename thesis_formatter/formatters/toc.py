@@ -1,5 +1,6 @@
 from docx.shared import Pt
 from thesis_formatter.formatters.base import Formatter, register
+from thesis_formatter.units import parse_pt
 
 @register
 class TOCFormatter(Formatter):
@@ -36,7 +37,7 @@ class TOCFormatter(Formatter):
             try:
                 style = document.styles[style_name]
                 if "size" in level_cfg:
-                    style.font.size = Pt(float(str(level_cfg["size"]).replace("pt", "")))
+                    style.font.size = Pt(parse_pt(level_cfg["size"]))
                 if "indent" in level_cfg:
                     val = level_cfg["indent"]
                     if isinstance(val, str) and "chars" in val:

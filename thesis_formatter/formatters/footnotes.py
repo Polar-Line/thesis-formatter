@@ -1,5 +1,6 @@
 from docx.shared import Pt
 from thesis_formatter.formatters.base import Formatter, register
+from thesis_formatter.units import parse_pt
 
 @register
 class FootnotesFormatter(Formatter):
@@ -21,6 +22,6 @@ class FootnotesFormatter(Formatter):
         try:
             style = document.styles["footnote text"]
             if "size" in config:
-                style.font.size = Pt(float(str(config["size"]).replace("pt", "")))
+                style.font.size = Pt(parse_pt(config["size"]))
         except KeyError:
             pass

@@ -7,12 +7,6 @@ import logging
 import sys
 from pathlib import Path
 
-# Wrap stdout to avoid UnicodeEncodeError on Windows GBK consoles
-if sys.stdout.encoding and sys.stdout.encoding.lower() in ("gbk", "cp936", "cp950", "cp932"):
-    sys.stdout = io.TextIOWrapper(
-        sys.stdout.buffer, encoding="utf-8", errors="replace"
-    )
-
 from thesis_formatter.engine import Engine
 from thesis_formatter.extractor import Extractor
 
@@ -54,6 +48,12 @@ def _ask_cover_pages(template_name: str) -> list[int] | None:
 
 
 def main(argv: list[str] | None = None):
+    # Wrap stdout to avoid UnicodeEncodeError on Windows GBK consoles
+    if sys.stdout.encoding and sys.stdout.encoding.lower() in ("gbk", "cp936", "cp950", "cp932"):
+        sys.stdout = io.TextIOWrapper(
+            sys.stdout.buffer, encoding="utf-8", errors="replace"
+        )
+
     parser = argparse.ArgumentParser(
         prog="thesis-fmt",
         description="毕业论文格式自动调整工具"
@@ -71,6 +71,7 @@ def main(argv: list[str] | None = None):
     p_apply.add_argument("thesis", type=str, help="论文 .docx 路径")
     p_apply.add_argument("-c", "--config", type=str, required=True, help="格式配置 YAML 路径")
     p_apply.add_argument("-o", "--output", type=str, default="formatted.docx", help="输出路径")
+    p_apply.add_argument("--dry-run", action="store_true", help="预览变更而不实际写入输出文件")
 
     # format (一步到位)
     p_format = subparsers.add_parser("format", help="从模板提取 + 应用到论文（一步到位）")
@@ -79,6 +80,7 @@ def main(argv: list[str] | None = None):
     p_format.add_argument("-o", "--output", type=str, default="formatted.docx", help="输出路径")
     p_format.add_argument("--cover-page", type=str, default=None,
                           help="封面页码（如 1 或 1,2,3），省略则交互式询问")
+    p_format.add_argument("--dry-run", action="store_true", help="预览变更而不实际写入输出文件")
 
     # validate
     p_validate = subparsers.add_parser("validate", help="验证配置完整性")
@@ -100,43 +102,78 @@ def main(argv: list[str] | None = None):
     elif args.command == "apply":
         thesis = _check_file(args.thesis, "论文文件")
         config = _check_file(args.config, "配置文件")
-        print(f"正在格式化: {thesis.name}")
-        engine = Engine(str(config))
-        engine.apply(str(thesis), args.output)
-        print(f"格式化完成: {args.output}")
+        dry_run = getattr(args, "dry_run", False)
+        if dry_run:
+            print(f"[试运行] 正在分析: {thesis.name}")
+            engine = Engine(str(config))
+            summary = engine.dry_run(str(thesis))
+            _print_summary(summary)
+        else:
+            print(f"正在格式化: {thesis.name}")
+            engine = Engine(str(config))
+            engine.apply(str(thesis), args.output)
+            print(f"格式化完成: {args.output}")
 
     elif args.command == "format":
         thesis = _check_file(args.thesis, "论文文件")
         template = _check_file(args.template, "模板文件")
+        dry_run = getattr(args, "dry_run", False)
         print(f"正在从模板提取格式规则: {template.name}")
         config_path = template.stem + "_config.yaml"
         extractor = Extractor(str(template))
         extractor.save(config_path)
 
-        # 封面页处理
         cover_pages = None
         if args.cover_page is not None:
             cover_pages = _parse_cover_pages(args.cover_page)
         else:
             cover_pages = _ask_cover_pages(template.name)
 
-        print(f"正在格式化: {thesis.name}")
-        engine = Engine(config_path)
-        engine.apply(str(thesis), args.output,
-                     cover_pages=cover_pages, template_path=str(template))
-        print(f"格式化完成: {args.output}")
+        if dry_run:
+            print(f"[试运行] 正在分析: {thesis.name}")
+            engine = Engine(config_path)
+            summary = engine.dry_run(str(thesis),
+                                     cover_pages=cover_pages,
+                                     template_path=str(template))
+            _print_summary(summary)
+        else:
+            print(f"正在格式化: {thesis.name}")
+            engine = Engine(config_path)
+            engine.apply(str(thesis), args.output,
+                         cover_pages=cover_pages, template_path=str(template))
+            print(f"格式化完成: {args.output}")
 
     elif args.command == "validate":
         config = _check_file(args.config, "配置文件")
         engine = Engine(str(config))
-        warnings = engine.validate_config()
+        errors, warnings = engine.validate_config()
+        if errors:
+            print("配置错误 (ERROR):")
+            for e in errors:
+                print(f"  ❌ {e}")
         if warnings:
-            print("配置警告:")
+            print("配置警告 (WARNING):")
             for w in warnings:
-                print(f"  - {w}")
-        else:
-            print("配置验证通过")
+                print(f"  ⚠️  {w}")
+        if not errors and not warnings:
+            print("✅ 配置验证通过")
 
     else:
         parser.print_help()
         sys.exit(1)
+
+
+def _print_summary(summary: dict) -> None:
+    """打印 --dry-run 摘要"""
+    print()
+    print("=" * 50)
+    print("  试运行摘要")
+    print("=" * 50)
+    print(f"  总段落数:      {summary.get('total_paragraphs', '?')}")
+    print(f"  识别章节数:    {summary.get('chapter_count', '?')}")
+    print(f"  将插入分节符:  {summary.get('section_breaks', '?')}")
+    print(f"  将插入封面页:  {'是' if summary.get('cover_pages') else '否'}")
+    print(f"  配置警告:      {len(summary.get('config_warnings', []))} 条")
+    print("-" * 50)
+    print("  未写入任何文件（--dry-run 模式）")
+    print("=" * 50)

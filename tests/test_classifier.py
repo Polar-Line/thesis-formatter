@@ -118,16 +118,44 @@ class TestMisc:
         assert classifier.classify("   ") == ParaRole.UNKNOWN
 
 
+class TestTocLike:
+    """测试模块级 is_toc_like 函数"""
+    def test_dots_with_page_number(self):
+        from thesis_formatter.classifier import is_toc_like
+        assert is_toc_like("1.1 背景....................... 1")
+
+    def test_tab_with_page_number(self):
+        from thesis_formatter.classifier import is_toc_like
+        assert is_toc_like("第一章 绪论\t1")
+
+    def test_not_toc_like(self):
+        from thesis_formatter.classifier import is_toc_like
+        assert not is_toc_like("这是一段正常的正文内容")
+
+    def test_short_text_not_toc(self):
+        from thesis_formatter.classifier import is_toc_like
+        assert not is_toc_like("摘要")
+
+
 class TestCache:
     def test_cache_hit(self, classifier):
+        """LRU 缓存：相同输入返回相同结果"""
         r1 = classifier.classify("第一章 绪论")
         r2 = classifier.classify("第一章 绪论")
         assert r1 == r2 == ParaRole.CHAPTER_HEADING
-        assert ("第一章 绪论", "") in classifier._cache
+        # 验证函数级别的 lru_cache 生效
+        from thesis_formatter.classifier import _classify_cached
+        info = _classify_cached.cache_info()
+        assert info.hits >= 1
 
     def test_different_style_different_cache(self, classifier):
-        r1 = classifier.classify("目录", "")
-        r2 = classifier.classify("目录", "TOC Heading")
-        assert r1 == ParaRole.TOC_TITLE
-        assert r2 == ParaRole.TOC_TITLE
-        assert len(classifier._cache) == 2
+        """不同 style_name 产生不同缓存条目"""
+        from thesis_formatter.classifier import _classify_cached
+        # 清空缓存以获知准确的 hits 数
+        _classify_cached.cache_clear()
+        classifier.classify("目录", "")
+        classifier.classify("目录", "TOC Heading")
+        # 第二次调用应该 hit 缓存
+        classifier.classify("目录", "")
+        info = _classify_cached.cache_info()
+        assert info.currsize >= 2  # 至少有两个不同样式的条目

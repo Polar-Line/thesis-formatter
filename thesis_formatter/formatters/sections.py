@@ -6,6 +6,7 @@ from docx.oxml.ns import qn, nsdecls
 from docx.oxml import parse_xml
 
 from thesis_formatter.formatters.base import Formatter, register
+from thesis_formatter.units import parse_pt
 
 
 @register
@@ -79,7 +80,7 @@ class SectionsFormatter(Formatter):
                 p.clear()
                 run = p.add_run(text)
                 if "size" in header_cfg:
-                    size_pt = float(str(header_cfg["size"]).replace("pt", ""))
+                    size_pt = parse_pt(header_cfg["size"])
                     run.font.size = Pt(size_pt)
 
         # 页脚/页码

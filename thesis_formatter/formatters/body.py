@@ -1,7 +1,7 @@
 from docx.shared import Pt
 from docx.enum.style import WD_STYLE_TYPE
 from thesis_formatter.formatters.base import Formatter, register
-from thesis_formatter.units import parse_dimension, parse_line_spacing
+from thesis_formatter.units import apply_line_spacing, parse_dimension, parse_line_spacing, parse_pt
 
 @register
 class BodyFormatter(Formatter):
@@ -31,15 +31,13 @@ class BodyFormatter(Formatter):
     def apply(self, document, config: dict) -> None:
         style = document.styles["Normal"]
         if "size" in config:
-            style.font.size = Pt(float(str(config["size"]).replace("pt", "")))
+            style.font.size = Pt(parse_pt(config["size"]))
         pf = style.paragraph_format
         if "first_line_indent" in config:
             val = config["first_line_indent"]
             if isinstance(val, str) and "chars" in val:
                 chars = float(val.replace("chars", ""))
-                size = float(str(config.get("size", "12pt")).replace("pt", ""))
+                size = parse_pt(config.get("size", "12pt"))
                 pf.first_line_indent = Pt(chars * size)
         if "spacing" in config and "line" in config["spacing"]:
-            ls_val, ls_rule = parse_line_spacing(config["spacing"]["line"])
-            if ls_rule == "exact":
-                pf.line_spacing = Pt(ls_val / 20)
+            apply_line_spacing(pf, config["spacing"]["line"])

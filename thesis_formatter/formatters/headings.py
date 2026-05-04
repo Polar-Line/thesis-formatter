@@ -8,7 +8,7 @@ from docx.oxml import parse_xml
 from docx.enum.style import WD_STYLE_TYPE
 
 from thesis_formatter.formatters.base import Formatter, register
-from thesis_formatter.units import parse_line_spacing
+from thesis_formatter.units import apply_line_spacing, parse_line_spacing, parse_pt
 
 
 def _find_heading_style(document, lvl: int):
@@ -98,8 +98,7 @@ class HeadingsFormatter(Formatter):
                 continue
             # 字体/字号/加粗
             if "size" in h_cfg:
-                size_pt = float(str(h_cfg["size"]).replace("pt", ""))
-                style.font.size = Pt(size_pt)
+                style.font.size = Pt(parse_pt(h_cfg["size"]))
             if "bold" in h_cfg:
                 style.font.bold = h_cfg["bold"]
             # 东西方字体
@@ -108,16 +107,11 @@ class HeadingsFormatter(Formatter):
             sp = h_cfg.get("spacing", {})
             pf = style.paragraph_format
             if "before" in sp:
-                pf.space_before = Pt(float(str(sp["before"]).replace("pt", "")))
+                pf.space_before = Pt(parse_pt(sp["before"]))
             if "after" in sp:
-                pf.space_after = Pt(float(str(sp["after"]).replace("pt", "")))
+                pf.space_after = Pt(parse_pt(sp["after"]))
             if "line" in sp:
-                ls_val, ls_rule = parse_line_spacing(sp["line"])
-                if ls_rule == "exact":
-                    from docx.shared import Pt as PtShared
-                    pf.line_spacing = PtShared(ls_val / 20)
-                else:
-                    pf.line_spacing = sp["line"]
+                apply_line_spacing(pf, sp["line"])
 
     def _apply_font_xml(self, style, cfg: dict) -> None:
         font_cfg = cfg.get("font", {})

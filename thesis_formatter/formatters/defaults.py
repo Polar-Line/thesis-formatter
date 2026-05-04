@@ -4,7 +4,7 @@
 from docx.shared import Pt
 
 from thesis_formatter.formatters.base import Formatter, register
-from thesis_formatter.units import halfpt_to_pt, pt_to_halfpt
+from thesis_formatter.units import halfpt_to_pt, parse_pt, pt_to_halfpt
 
 
 @register
@@ -36,7 +36,7 @@ class DefaultsFormatter(Formatter):
     def apply(self, document, config: dict) -> None:
         style = document.styles["Normal"]
         if "size" in config:
-            size_pt = float(config["size"].replace("pt", ""))
+            size_pt = parse_pt(config["size"])
             style.font.size = Pt(size_pt)
         # python-docx 对 eastAsian 字体设置支持有限，通过 XML 操作
         rpr = style.element.find(
