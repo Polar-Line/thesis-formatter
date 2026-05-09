@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "thesis-formatter"
-version = "0.2.0"
+version = "0.3.0"
 description = "通用毕业论文格式自动调整工具"
 requires-python = ">=3.10"
 license = {text = "MIT"}
@@ -26,7 +26,7 @@ dependencies = [
 thesis-fmt = "thesis_formatter.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=7.0", "pytest-cov"]
+dev = ["pytest>=7.0", "pytest-cov", "ruff>=0.4.0"]
 
 [tool.setuptools.packages.find]
 where = ["."]

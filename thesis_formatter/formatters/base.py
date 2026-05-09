@@ -26,22 +26,23 @@ class Formatter(ABC):
 
 # 全局注册表: config_key → Formatter 子类
 _registry: dict[str, type[Formatter]] = {}
+# 缓存已创建的 formatter 实例（formatters 是无状态的，复用即可）
+_instances: dict[str, Formatter] = {}
 
 
 def register(cls: type[Formatter]) -> type[Formatter]:
     """装饰器：注册 Formatter 子类"""
     instance = cls()
     _registry[instance.config_key] = cls
+    _instances[instance.config_key] = instance
     return cls
 
 
 def get_formatter(config_key: str) -> Formatter | None:
     """按 config_key 查找 formatter 实例"""
-    cls = _registry.get(config_key)
-    return cls() if cls else None
+    return _instances.get(config_key)
 
 
 def all_formatters() -> list[Formatter]:
     """按优先级顺序返回所有已注册的 formatter 实例"""
-    # 返回顺序即执行顺序（在 __init__.py 中按导入顺序注册）
-    return [cls() for cls in _registry.values()]
+    return list(_instances.values())

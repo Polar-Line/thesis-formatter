@@ -74,7 +74,7 @@ def apply_line_spacing(paragraph_format, value) -> None:
 
 
 def parse_line_spacing(value) -> tuple:
-    """Parse line spacing: '20pt' → (400, 'exact'), '1.5' → (360, 'auto'), '1.0' → (240, 'auto')"""
+    """Parse line spacing: '20pt' → (400, 'exact'), '1.5' → (360, 'multiple'), '1.0' → (240, 'multiple')"""
     value = str(value).strip().lower()
     if value.endswith("pt"):
         return (round(float(value[:-2]) * DXA_PER_PT), "exact")

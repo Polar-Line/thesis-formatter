@@ -122,7 +122,7 @@ class Engine:
 
         doc.save(output_path)
 
-    def _add_section_break(self, para, doc=None) -> None:
+    def _add_section_break(self, para, doc: Document | None = None) -> None:
         """在指定段落后添加下一页分节符，页边距从文档第一个 section 继承"""
         pPr = para._p.find(qn("w:pPr"))
         if pPr is None:
@@ -158,7 +158,7 @@ class Engine:
         )
         pPr.append(sectPr)
 
-    def _apply_section_headers(self, doc, classifier: Classifier) -> None:
+    def _apply_section_headers(self, doc: Document, classifier: Classifier) -> None:
         """逐段扫描：跟踪当前section，遇到章标题就设为该节页眉"""
         sections = doc.sections
         paras = doc.paragraphs
@@ -200,7 +200,7 @@ class Engine:
             if pPr is not None and pPr.find(qn("w:sectPr")) is not None:
                 section_idx += 1
 
-    def _format_paragraphs(self, doc, classifier: Classifier) -> None:
+    def _format_paragraphs(self, doc: Document, classifier: Classifier) -> None:
         headings_cfg = self.config.get("headings", [])
         body_cfg = self.config.get("body", {})
         ref_cfg = self.config.get("references", {})
@@ -277,7 +277,7 @@ class Engine:
             return min(m.group(1).count('.') + 1, 5)
         return 2
 
-    def _clear_indent(self, para) -> None:
+    def _clear_indent(self, para) -> None:  # noqa: ANN001 — para is a docx Paragraph
         """在 XML 级别彻底清除段落缩进。
 
         关键：必须同时清除 *Chars 属性（firstLineChars/leftChars），
@@ -302,7 +302,7 @@ class Engine:
             ind = parse_xml(f'<w:ind {nsdecls("w")} w:firstLine="0" w:left="0"/>')
             pPr.append(ind)
 
-    def _set_style(self, para, level: int) -> None:
+    def _set_style(self, para, level: int) -> None:  # noqa: ANN001 — para is a docx Paragraph
         """只设置大纲级别（用于目录生成），不改变段落样式名（避免 Word 内置样式覆盖我们的格式）"""
         pPr = para._p.find(qn("w:pPr"))
         if pPr is None:

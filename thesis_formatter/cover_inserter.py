@@ -204,7 +204,7 @@ def insert_cover(target_doc: Document, elements: list, source_doc: Document) -> 
         logger.debug("已插入 %d 个封面元素（末尾已有分页符，跳过）", len(elements))
 
 
-def _make_page_break_para():
+def _make_page_break_para():  # noqa: ANN202 — returns lxml Element
     """创建一个只包含分页符的空段落。"""
     from docx.oxml import parse_xml
     from docx.oxml.ns import nsdecls
